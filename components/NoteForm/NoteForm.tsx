@@ -1,74 +1,98 @@
 "use client";
 
 import css from "./NoteForm.module.css";
-import { noteTags } from "../../types/note";
+import { noteTags, type NoteTag } from "../../types/note";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { createNote, type CreateNoteBody } from "@/lib/api";
+import { createNote } from "@/lib/api";
+import * as Yup from "yup";
 import { useId, useState } from "react";
 import { useRouter } from "next/navigation";
+import { useNoteDraftStore } from "@/lib/store/noteStore";
 
-type FormErrors = Partial<Record<keyof CreateNoteBody, string>>;
+interface NoteFormValues {
+  title: string;
+  content: string;
+  tag: NoteTag;
+}
+
+type NoteFormErrors = Partial<Record<keyof NoteFormValues, string>>;
+
+const Schema = Yup.object().shape({
+  title: Yup.string().min(3).max(50).required(),
+  content: Yup.string().max(500),
+  tag: Yup.string().oneOf(noteTags).required(),
+});
 
 export default function NoteForm() {
   const queryClient = useQueryClient();
   const router = useRouter();
+  const id = useId();
 
-  const [errors, setErrors] = useState<FormErrors>({});
+  const [errors, setErrors] = useState<NoteFormErrors>({});
+  const { draft, setDraft, clearDraft } = useNoteDraftStore();
 
-  const handleCancel = () => router.back();
+  const handleChange = (
+    event: React.ChangeEvent<
+      HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement
+    >,
+  ) => {
+    setDraft({
+      ...draft,
+      [event.target.name]: event.target.value,
+    });
+  };
 
-  const { mutate } = useMutation({
+  const { mutate, isPending } = useMutation({
     mutationFn: createNote,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["notes"] });
-      router.push("/notes/filter/all");
+      clearDraft();
+      router.back();
     },
   });
 
-  const handleSubmit = (formData: FormData) => {
+  const handleCancel = () => router.back();
+
+  const handleSubmit = async (formData: FormData) => {
     const rawTitle = formData.get("title");
     const rawContent = formData.get("content");
     const rawTag = formData.get("tag");
 
-    const title = typeof rawTitle === "string" ? rawTitle.trim() : "";
-    const content = typeof rawContent === "string" ? rawContent.trim() : "";
-    const tag = typeof rawTag === "string" ? rawTag : "";
+    const values = {
+      title: typeof rawTitle === "string" ? rawTitle.trim() : "",
+      content: typeof rawContent === "string" ? rawContent.trim() : "",
+      tag: typeof rawTag === "string" ? rawTag : "",
+    };
 
-    const newErrors: FormErrors = {};
+    try {
+      const validatedValues = await Schema.validate(values, {
+        abortEarly: false,
+      });
 
-    if (title.length < 3) {
-      newErrors.title = "Title must be at least 3 characters";
+      setErrors({});
+
+      mutate({
+        title: validatedValues.title,
+        content: validatedValues.content ?? "",
+        tag: validatedValues.tag as NoteTag,
+      });
+    } catch (error) {
+      if (error instanceof Yup.ValidationError) {
+        const nextErrors: NoteFormErrors = {};
+
+        error.inner.forEach((err) => {
+          if (err.path && !nextErrors[err.path as keyof NoteFormValues]) {
+            nextErrors[err.path as keyof NoteFormValues] = err.message;
+          }
+        });
+
+        setErrors(nextErrors);
+      }
     }
-
-    if (title.length > 50) {
-      newErrors.title = "Title must be at most 50 characters";
-    }
-
-    if (content.length > 500) {
-      newErrors.content = "Content must be at most 500 characters";
-    }
-
-    if (!tag) {
-      newErrors.tag = "Please select a tag";
-    }
-
-    if (Object.keys(newErrors).length > 0) {
-      setErrors(newErrors);
-      return;
-    }
-
-    setErrors({});
-    mutate({
-      title,
-      content,
-      tag: tag as CreateNoteBody["tag"],
-    });
   };
 
-  const id = useId();
-
   return (
-    <form className={css.form} action={handleSubmit}>
+    <form className={css.form}>
       <div className={css.formGroup}>
         <label htmlFor={`${id}-title`}>Title</label>
         <input
@@ -76,8 +100,8 @@ export default function NoteForm() {
           type="text"
           name="title"
           className={css.input}
-          minLength={3}
-          maxLength={50}
+          value={draft?.title}
+          onChange={handleChange}
         />
         {errors.title && <span className={css.error}>{errors.title}</span>}
       </div>
@@ -89,20 +113,28 @@ export default function NoteForm() {
           name="content"
           rows={8}
           className={css.textarea}
+          value={draft?.content}
+          onChange={handleChange}
         />
         {errors.content && <span className={css.error}>{errors.content}</span>}
       </div>
 
       <div className={css.formGroup}>
         <label htmlFor={`${id}-tag`}>Tag</label>
-        <select id={`${id}-tag`} name="tag" className={css.select} required>
+        <select
+          id={`${id}-tag`}
+          name="tag"
+          className={css.select}
+          value={draft?.tag}
+          onChange={handleChange}
+        >
           {noteTags.map((tag) => (
             <option key={tag} value={tag}>
               {tag}
             </option>
           ))}
-          {errors.tag && <span className={css.error}>{errors.tag}</span>}
         </select>
+        {errors.tag && <span className={css.error}>{errors.tag}</span>}
       </div>
 
       <div className={css.actions}>
@@ -113,8 +145,13 @@ export default function NoteForm() {
         >
           Cancel
         </button>
-        <button type="submit" className={css.submitButton}>
-          Create note
+        <button
+          type="submit"
+          className={css.submitButton}
+          disabled={isPending}
+          formAction={handleSubmit}
+        >
+          {isPending ? "Creating..." : "Create note"}
         </button>
       </div>
     </form>

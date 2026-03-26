@@ -2,12 +2,8 @@ import { Metadata } from "next";
 import css from "./Home.module.css";
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://07-routing-nextjs-umber-six.vercel.app"),
   title: "404 - Page not found",
   description: "The page you are looking for does not exist",
-  alternates: {
-    canonical: "/not-found",
-  },
   openGraph: {
     title: "Page not found",
     description: "The page you are looking for does not exist",
