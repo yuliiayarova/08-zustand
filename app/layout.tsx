@@ -20,7 +20,7 @@ export const metadata: Metadata = {
     title: "NoteHub",
     description:
       "A note management app with tag filtering, search, pagination and modal navigation.",
-    url: "https://07-routing-nextjs-umber-six.vercel.app",
+    url: "https://08-zustand-sage-nine.vercel.app",
     siteName: "NoteHub",
     images: [
       {

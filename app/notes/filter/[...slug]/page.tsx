@@ -26,8 +26,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       title,
       description,
       url: category
-        ? `https://07-routing-nextjs-umber-six.vercel.app/notes/filter/${category}`
-        : "https://07-routing-nextjs-umber-six.vercel.app/notes/filter/all",
+        ? `https://08-zustand-sage-nine.vercel.app/notes/filter/${category}`
+        : "https://08-zustand-sage-nine.vercel.app/notes/filter/all",
       siteName: "NoteHub",
       images: [
         {
